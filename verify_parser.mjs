@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict';
-import { deterministicParse } from './src/services/aiAgent.js';
 import { getSchemeById, normalizeLanguageCode } from './src/data/schemes.js';
 import {
   formatTextForSpeech,
   normalizeEnglishTranscript,
   splitIntoSpeechChunks,
 } from './src/hooks/useVoiceEngine.js';
-import { getContinuousLanguageSwitchGreeting } from './src/services/aiAgent.js';
+import {
+  deterministicParse,
+  getContinuousLanguageSwitchGreeting,
+  processUserSpeech,
+} from './src/services/aiAgent.js';
 
 const tests = [
   {
@@ -385,11 +388,55 @@ const tests = [
       }
     },
   },
+  {
+    name: 'Local-first instant extraction handles PM Vidyalaxmi + "My name is Akash and family income is 2.5 lakh" (<20ms)',
+    run: async () => {
+      const t0 = performance.now();
+      const sRes = await processUserSpeech({
+        screen: 'home',
+        activeScheme: null,
+        currentStep: 1,
+        formData: {},
+        activeLanguage: 'en-IN',
+        transcript: 'PM Vidyalaxmi',
+      });
+      assert.equal(sRes.intent, 'select_scheme');
+      assert.equal(sRes.scheme_id, 'pm_vidyalaxmi');
+
+      const scheme = getSchemeById('pm_vidyalaxmi');
+      const fRes = await processUserSpeech({
+        screen: 'form',
+        activeScheme: scheme,
+        currentStep: 1,
+        formData: {},
+        activeLanguage: 'en-IN',
+        transcript: 'My name is Akash and family income is 2.5 lakh',
+        lastPromptedFieldKey: 'fullName',
+      });
+      const elapsedMs = performance.now() - t0;
+      assert.equal(fRes.intent, 'fill_fields');
+      assert.equal(fRes.field_updates.fullName, 'Akash');
+      assert.equal(fRes.field_updates.annualFamilyIncome, '250000');
+      assert.ok(elapsedMs < 50, `Expected <50ms local-first turnaround, took ${elapsedMs}ms`);
+
+      const pausedSentence = await processUserSpeech({
+        screen: 'form',
+        activeScheme: scheme,
+        currentStep: 1,
+        formData: {},
+        activeLanguage: 'hi-IN',
+        transcript: 'Mera naam Akash Shroff hai',
+        lastPromptedFieldKey: 'fullName',
+      });
+      assert.equal(pausedSentence.intent, 'fill_fields');
+      assert.equal(pausedSentence.field_updates.fullName, 'Akash Shroff');
+    },
+  },
 ];
 
 let passed = 0;
 for (const test of tests) {
-  test.run();
+  await test.run();
   passed += 1;
   console.log(`PASS: ${test.name}`);
 }

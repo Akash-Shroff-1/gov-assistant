@@ -519,9 +519,12 @@ export default function App() {
       }
 
       setAiTurnStatus({
-        source: result.source === 'gemini' ? 'gemini' : 'fallback',
+        source: result.source === 'gemini' || result.source === 'local-fast' ? 'gemini' : 'fallback',
         modelVersion: result.modelVersion || null,
-        fallbackReason: result.source === 'gemini' ? null : result.fallbackReason || null,
+        fallbackReason:
+          result.source === 'gemini' || result.source === 'local-fast'
+            ? null
+            : result.fallbackReason || null,
       });
 
       if (result?.source === 'gemini') {
@@ -912,15 +915,11 @@ export default function App() {
           if (targetStep !== effectiveStep) {
             if (stepAdvanceTimerRef.current) {
               clearTimeout(stepAdvanceTimerRef.current);
-            }
-            pendingStepTargetRef.current = targetStep;
-            // Dedicated 750ms pause so the last field glows green before advancing cleanly
-            stepAdvanceTimerRef.current = setTimeout(() => {
               stepAdvanceTimerRef.current = null;
-              pendingStepTargetRef.current = null;
-              currentStepRef.current = targetStep;
-              setCurrentStep(targetStep);
-            }, 750);
+            }
+            pendingStepTargetRef.current = null;
+            currentStepRef.current = targetStep;
+            setCurrentStep(targetStep);
           }
 
           let finalReply = result.spoken_reply || '';

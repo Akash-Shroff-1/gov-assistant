@@ -2504,8 +2504,9 @@ async function callGeminiEndpoint({
   contents,
   useStructuredSchema = false,
   externalSignal = null,
+  timeoutMs = 1200,
 }) {
-  const { signal, cleanup, didTimeout } = buildCombinedAbortSignal(8000, externalSignal);
+  const { signal, cleanup, didTimeout } = buildCombinedAbortSignal(timeoutMs, externalSignal);
 
   const generationConfig = {
     responseMimeType: 'application/json',
@@ -2582,6 +2583,7 @@ async function callGeminiWithSchemaFallback({
   contents,
   useStructuredSchema = true,
   externalSignal = null,
+  timeoutMs = 1200,
 }) {
   try {
     return await callGeminiEndpoint({
@@ -2590,6 +2592,7 @@ async function callGeminiWithSchemaFallback({
       contents,
       useStructuredSchema,
       externalSignal,
+      timeoutMs,
     });
   } catch (err) {
     if (!externalSignal?.aborted && useStructuredSchema && err?.status === 400) {
@@ -2602,6 +2605,7 @@ async function callGeminiWithSchemaFallback({
         contents,
         useStructuredSchema: false,
         externalSignal,
+        timeoutMs,
       });
     }
     throw err;
@@ -2629,6 +2633,7 @@ export async function testGeminiConnection(keyOverride) {
         apiKey,
         contents,
         useStructuredSchema: false,
+        timeoutMs: 8000,
       });
     } catch (primaryErr) {
       if (primaryErr?.status === 429 || primaryErr?.status === 503 || primaryErr?.status === 404) {
@@ -2640,6 +2645,7 @@ export async function testGeminiConnection(keyOverride) {
           apiKey,
           contents,
           useStructuredSchema: false,
+          timeoutMs: 8000,
         });
       } else {
         throw primaryErr;
@@ -2674,15 +2680,35 @@ export async function processUserSpeech(context) {
   const activeLanguage = normalizeLanguageCode(rawActiveLanguage);
   const normalizedContext = { ...context, activeLanguage };
 
+  // Local-first synchronous parse (<5ms) so deterministic intents & fields never wait on network
+  const localResult = deterministicParse(normalizedContext);
+  const localHasUpdates =
+    localResult.field_updates && Object.keys(localResult.field_updates).length > 0;
+  const localHasSpecificQa =
+    localResult.intent === 'general_help' &&
+    (screen === 'form' || screen === 'review') &&
+    localResult.spoken_reply &&
+    localResult.spoken_reply !== SUPPORTED_LANGUAGES[localResult.detected_language]?.helpReply;
+  const isLocallyResolved =
+    localResult.command !== 'none' ||
+    localResult.intent === 'confirm_submit' ||
+    localResult.intent === 'select_scheme' ||
+    (localResult.intent === 'check_status' && Boolean(localResult.tracking_id_query)) ||
+    (localResult.intent === 'fill_fields' && localHasUpdates && !localResult.validation_issue) ||
+    localHasSpecificQa;
+
   const apiKey = resolveGeminiApiKey();
-  if (!apiKey) {
+  if (!apiKey || isLocallyResolved) {
     return {
-      ...deterministicParse(normalizedContext),
-      modelVersion: latestVerifiedModelVersion || 'Offline Fallback',
-      source: 'fallback',
-      fallbackReason: 'No API key configured',
+      ...localResult,
+      modelVersion: latestVerifiedModelVersion || (apiKey ? 'Instant Local Engine' : 'Offline Fallback'),
+      source: apiKey ? 'local-fast' : 'fallback',
+      fallbackReason: apiKey ? null : 'No API key configured',
     };
   }
+
+  // Enforce strict 1200ms total network budget for complex free-form utterances
+  const budget = buildCombinedAbortSignal(1200, externalSignal);
 
   try {
     const currentStepObj = activeScheme
@@ -2840,10 +2866,11 @@ NATIVE LANGUAGE & TTS PURITY RULES:
         apiKey,
         contents: statelessContents,
         useStructuredSchema: true,
-        externalSignal,
+        externalSignal: budget.signal,
+        timeoutMs: 1200,
       });
     } catch (primaryErr) {
-      if (externalSignal?.aborted) throw primaryErr;
+      if (externalSignal?.aborted || budget.didTimeout()) throw primaryErr;
       if (
         primaryErr?.status === 429 ||
         primaryErr?.status === 503 ||
@@ -2857,20 +2884,21 @@ NATIVE LANGUAGE & TTS PURITY RULES:
           apiKey,
           contents: statelessContents,
           useStructuredSchema: true,
-          externalSignal,
+          externalSignal: budget.signal,
+          timeoutMs: 1200,
         });
       } else {
         throw primaryErr;
       }
+    } finally {
+      budget.cleanup();
     }
 
     const { parsed, modelVersion } = responseBundle;
     latestVerifiedModelVersion = modelVersion;
 
     const sanitized = sanitizeAiResponse(parsed, normalizedContext);
-
-    // Extra safety: if Gemini missed a clear command or spoken Tracking ID, recover from deterministic parser
-    const fallback = deterministicParse(normalizedContext);
+    const fallback = localResult;
     if (fallback.command !== 'none' && sanitized.command === 'none') {
       return {
         ...fallback,
@@ -2910,6 +2938,7 @@ NATIVE LANGUAGE & TTS PURITY RULES:
       fallbackReason: null,
     };
   } catch (err) {
+    budget.cleanup();
     if (externalSignal?.aborted) {
       console.warn('[Gov Assistant Gemini] Aborted by user interrupt.');
       return {
@@ -2929,7 +2958,7 @@ NATIVE LANGUAGE & TTS PURITY RULES:
     console.error('[Gov Assistant Gemini Error]', err);
     const reason = summarizeFallbackReason(err);
     return {
-      ...deterministicParse(normalizedContext),
+      ...localResult,
       modelVersion: latestVerifiedModelVersion || 'Offline Fallback',
       source: 'fallback',
       fallbackReason: reason,

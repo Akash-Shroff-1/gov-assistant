@@ -399,9 +399,12 @@ export function useVoiceEngine({
   const idleWaitersRef = useRef([]);
   const inFlightAbortRef = useRef(null);
   const pendingTranscriptRef = useRef('');
+  const finalTranscriptBufferRef = useRef('');
+  const currentInterimRef = useRef('');
 
   const restartTimerRef = useRef(null);
   const debounceTimerRef = useRef(null);
+  const speechCommitTimerRef = useRef(null);
   const cancelDelayTimerRef = useRef(null);
   const interChunkTimerRef = useRef(null);
   const ttsStartWatchdogRef = useRef(null);
@@ -464,6 +467,10 @@ export function useVoiceEngine({
       clearTimeout(debounceTimerRef.current);
       debounceTimerRef.current = null;
     }
+    if (speechCommitTimerRef.current) {
+      clearTimeout(speechCommitTimerRef.current);
+      speechCommitTimerRef.current = null;
+    }
     if (cancelDelayTimerRef.current) {
       clearTimeout(cancelDelayTimerRef.current);
       cancelDelayTimerRef.current = null;
@@ -510,9 +517,18 @@ export function useVoiceEngine({
         clearTimeout(debounceTimerRef.current);
         debounceTimerRef.current = null;
       }
+      if (speechCommitTimerRef.current) {
+        clearTimeout(speechCommitTimerRef.current);
+        speechCommitTimerRef.current = null;
+      }
 
-      const rawInput = (explicitText ?? pendingTranscriptRef.current).trim();
+      const rawInput = (
+        explicitText ??
+        `${finalTranscriptBufferRef.current} ${currentInterimRef.current}`
+      ).trim();
       pendingTranscriptRef.current = '';
+      finalTranscriptBufferRef.current = '';
+      currentInterimRef.current = '';
       const raw = normalizeEnglishTranscript(rawInput);
 
       if (
@@ -634,21 +650,31 @@ export function useVoiceEngine({
         }
       }
 
-      const combinedDisplay = `${pendingTranscriptRef.current} ${finalChunk || interim}`.trim();
+      const cleanFinal = finalChunk.trim();
+      if (cleanFinal) {
+        finalTranscriptBufferRef.current = `${finalTranscriptBufferRef.current} ${cleanFinal}`.trim();
+      }
+      currentInterimRef.current = interim.trim();
+
+      const combinedDisplay = `${finalTranscriptBufferRef.current} ${currentInterimRef.current}`.trim();
       if (combinedDisplay) {
         setUserCaption(combinedDisplay);
       }
 
-      const cleanChunk = finalChunk.trim();
-      if (cleanChunk) {
-        pendingTranscriptRef.current = `${pendingTranscriptRef.current} ${cleanChunk}`.trim();
-        if (debounceTimerRef.current) {
-          clearTimeout(debounceTimerRef.current);
+      if (cleanFinal || currentInterimRef.current) {
+        if (speechCommitTimerRef.current) {
+          clearTimeout(speechCommitTimerRef.current);
         }
-        // 350ms debounce prevents parallel Gemini calls on rapid final chunks
-        debounceTimerRef.current = setTimeout(() => {
-          flushPendingTranscript();
-        }, 350);
+        // Wait 1500ms of silence after last spoken word so mid-sentence pauses aren't cut off
+        speechCommitTimerRef.current = setTimeout(() => {
+          speechCommitTimerRef.current = null;
+          const fullUtterance = `${finalTranscriptBufferRef.current} ${currentInterimRef.current}`.trim();
+          finalTranscriptBufferRef.current = '';
+          currentInterimRef.current = '';
+          if (fullUtterance) {
+            flushPendingTranscript(fullUtterance);
+          }
+        }, 1500);
       }
     };
 
@@ -777,7 +803,7 @@ export function useVoiceEngine({
         return;
       }
 
-      // Wait 250ms post-speech cooldown BEFORE transitioning to 'listening' & restarting mic
+      // Wait 400ms post-speech cooldown BEFORE transitioning to 'listening' & restarting mic
       if (!isMutedRef.current && !micBlockedRef.current && !isProcessingRef.current && !needsWakeRef.current) {
         restartTimerRef.current = setTimeout(() => {
           if (
@@ -792,7 +818,7 @@ export function useVoiceEngine({
             startRecognitionRef.current?.();
           }
           resolveIdleWaiters();
-        }, 250);
+        }, 400);
       } else {
         setPhase('idle');
         resolveIdleWaiters();
@@ -830,14 +856,9 @@ export function useVoiceEngine({
         effectiveLang = 'hi-IN';
       }
     }
-    const effectiveRate =
-      effectiveLang === 'hi-IN' || effectiveLang === 'bh'
-        ? Number(((item.rate ?? 1.0) * 0.94).toFixed(2))
-        : effectiveLang === 'en-IN'
-        ? item.rate && item.rate !== 1.0
-          ? item.rate
-          : 1.03
-        : item.rate ?? 1.0;
+    const effectiveRate = Number(
+      (item.rate && item.rate !== 1.0 ? item.rate : 0.95).toFixed(2)
+    );
 
     const liveVoices =
       typeof window !== 'undefined' && 'speechSynthesis' in window
@@ -1029,6 +1050,12 @@ export function useVoiceEngine({
       // Strict anti-echo: mark speaking, set phase & abort recognition BEFORE speaking
       isProcessingRef.current = false;
       pendingTranscriptRef.current = '';
+      finalTranscriptBufferRef.current = '';
+      currentInterimRef.current = '';
+      if (speechCommitTimerRef.current) {
+        clearTimeout(speechCommitTimerRef.current);
+        speechCommitTimerRef.current = null;
+      }
       isSpeakingRef.current = true;
       setPhase('speaking');
       stopRecognitionNow();
@@ -1245,6 +1272,8 @@ export function useVoiceEngine({
     isQueuePlayingRef.current = false;
     isSpeakingRef.current = false;
     pendingTranscriptRef.current = '';
+    finalTranscriptBufferRef.current = '';
+    currentInterimRef.current = '';
     isProcessingRef.current = false;
     micBlockedRef.current = false;
     isMutedRef.current = false;
@@ -1278,6 +1307,8 @@ export function useVoiceEngine({
       isQueuePlayingRef.current = false;
       isSpeakingRef.current = false;
       pendingTranscriptRef.current = '';
+      finalTranscriptBufferRef.current = '';
+      currentInterimRef.current = '';
       isProcessingRef.current = false;
       utteranceRef.current = null;
 
@@ -1359,6 +1390,12 @@ export function useVoiceEngine({
       const sttLocale = toSpeechRecognitionLocale(resolvedLang);
       activeLanguageRef.current = resolvedLang;
       sttLocaleOverrideRef.current = null;
+      finalTranscriptBufferRef.current = '';
+      currentInterimRef.current = '';
+      if (speechCommitTimerRef.current) {
+        clearTimeout(speechCommitTimerRef.current);
+        speechCommitTimerRef.current = null;
+      }
       if (recognitionRef.current && recognitionRef.current.lang !== sttLocale) {
         try {
           recognitionRef.current.lang = sttLocale;
@@ -1391,6 +1428,12 @@ export function useVoiceEngine({
       const sttLocale = toSpeechRecognitionLocale(resolvedLang);
       activeLanguageRef.current = resolvedLang;
       sttLocaleOverrideRef.current = null;
+      finalTranscriptBufferRef.current = '';
+      currentInterimRef.current = '';
+      if (speechCommitTimerRef.current) {
+        clearTimeout(speechCommitTimerRef.current);
+        speechCommitTimerRef.current = null;
+      }
       needsWakeRef.current = false;
       micBlockedRef.current = false;
       isMutedRef.current = false;
@@ -1443,6 +1486,8 @@ export function useVoiceEngine({
         // ignore
       }
       pendingTranscriptRef.current = '';
+      finalTranscriptBufferRef.current = '';
+      currentInterimRef.current = '';
       if (inFlightAbortRef.current) {
         try {
           inFlightAbortRef.current.abort('manual_override');

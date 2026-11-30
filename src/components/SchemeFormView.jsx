@@ -73,7 +73,7 @@ export default function SchemeFormView({
 
     if (isReceiptOpen || !activeFieldKey) return undefined;
 
-    const timer = setTimeout(() => {
+    const rafId = requestAnimationFrame(() => {
       const targetEl =
         fieldRefs.current[activeFieldKey] ||
         document.getElementById(`field-wrapper-${activeFieldKey}`);
@@ -84,9 +84,9 @@ export default function SchemeFormView({
           inline: 'nearest',
         });
       }
-    }, 250);
+    });
 
-    return () => clearTimeout(timer);
+    return () => cancelAnimationFrame(rafId);
     // Intentionally triggered on step, receipt, or scheme transitions
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentStep, isReceiptOpen, scheme?.id]);
@@ -121,26 +121,20 @@ export default function SchemeFormView({
 
     if (!targetKey) return undefined;
 
-    let timerId = null;
     const rafId = requestAnimationFrame(() => {
-      timerId = setTimeout(() => {
-        const el =
-          fieldRefs.current[targetKey] ||
-          document.getElementById(`field-wrapper-${targetKey}`);
-        if (el && typeof el.scrollIntoView === 'function') {
-          el.scrollIntoView({
-            behavior: 'smooth',
-            block: 'center',
-            inline: 'nearest',
-          });
-        }
-      }, 60);
+      const el =
+        fieldRefs.current[targetKey] ||
+        document.getElementById(`field-wrapper-${targetKey}`);
+      if (el && typeof el.scrollIntoView === 'function') {
+        el.scrollIntoView({
+          behavior: 'smooth',
+          block: 'center',
+          inline: 'nearest',
+        });
+      }
     });
 
-    return () => {
-      cancelAnimationFrame(rafId);
-      if (timerId) clearTimeout(timerId);
-    };
+    return () => cancelAnimationFrame(rafId);
   }, [
     lastFilledFieldKey,
     lastFilledTick,
