@@ -1,0 +1,50 @@
+[
+  {
+    "id": "scene_01",
+    "title": "01 \u2022 Problem & Intro",
+    "file": "/Users/akashshroff/scaler hackathon/scripts/demo_video/audio/scene_01.mp3",
+    "duration": 20.712,
+    "backend": "edge-tts (en-IN-PrabhatNeural)",
+    "text": "Across Bharat, welfare schemes exist\u2014yet English-only portals and confusing forms force millions of citizens and seniors to pay cyber-cafe middlemen. Meet Gov Assistant, built for the Scaler and Wispr Flow Hackathon: a hands-free multilingual voice layer for applying just by speaking."
+  },
+  {
+    "id": "scene_02",
+    "title": "02 \u2022 Portal & 6 Schemes",
+    "file": "/Users/akashshroff/scaler hackathon/scripts/demo_video/audio/scene_02.mp3",
+    "duration": 26.352,
+    "backend": "edge-tts (en-IN-PrabhatNeural)",
+    "text": "Gov Assistant wraps an authentic National Citizen Services Portal\u2014with a frosted tricolor masthead, Ashoka crest, and live voice translation preview. Citizens can browse six flagship schemes: PM Vidyalaxmi, PM-KISAN, PM Ujjwala, PM Jan Dhan, Ayushman Bharat, and PM Awas Yojana\u2014guided by our floating Voice Pill dock and centered state-aware mic orb."
+  },
+  {
+    "id": "scene_03",
+    "title": "03 \u2022 Built for Bharat",
+    "file": "/Users/akashshroff/scaler hackathon/scripts/demo_video/audio/scene_03.mp3",
+    "duration": 19.56,
+    "backend": "edge-tts (en-IN-PrabhatNeural)",
+    "text": "Built for Bharat, it works in three simple steps: speak naturally, auto-fill and verify, and get an instant QR receipt. Switch live between Hindi, Marathi, Tamil, and Indian English\u2014speaking your mother tongue while capturing clean official English portal entries."
+  },
+  {
+    "id": "scene_04",
+    "title": "04 \u2022 Live Guided Auto-Fill",
+    "file": "/Users/akashshroff/scaler hackathon/scripts/demo_video/audio/scene_04.mp3",
+    "duration": 42.816,
+    "backend": "edge-tts (en-IN-PrabhatNeural)",
+    "text": "Let's open Demo Mode and apply for PM Vidyalaxmi. One spoken phrase launches the four-step form. Watch mid-sentence self-correction: saying Riya, then correcting to Priya Deshmukh\u2014auto-filled in English with a voice-filled badge. A single sentence extracts age, city, and state together and advances to Step Two. Saying family income is dhai lakh normalizes to two lakh fifty thousand rupees, shows Heard-to-Filled confirmation, and triggers green eligibility badges for full interest subvention. After filling loan and bank details across Step Three, she reaches Step Four to review."
+  },
+  {
+    "id": "scene_05",
+    "title": "05 \u2022 QR Receipt & Tracking",
+    "file": "/Users/akashshroff/scaler hackathon/scripts/demo_video/audio/scene_05.mp3",
+    "duration": 20.304,
+    "backend": "edge-tts (en-IN-PrabhatNeural)",
+    "text": "Confirming by voice submits the application and generates a printable acknowledgement receipt\u2014with a unique Tracking ID, document checklist, and scannable QR code. Citizens can also open Check Status anytime, enter or speak their Tracking ID, and verify live progress without middlemen."
+  },
+  {
+    "id": "scene_06",
+    "title": "06 \u2022 Wispr Flow Architecture",
+    "file": "/Users/akashshroff/scaler hackathon/scripts/demo_video/audio/scene_06.mp3",
+    "duration": 24.768,
+    "backend": "edge-tts (en-IN-PrabhatNeural)",
+    "text": "Under the hood, 16 kilohertz PCM WAV audio streams over WebSocket to the Wispr Flow Voice Interface API\u2014injecting scheme dictionary context and active textbox contents for filler removal and auto-edits\u2014feeding our deterministic Indian-numeral and eligibility engine. Gov Assistant: inclusive voice access for Bharat. Thank you!"
+  }
+]

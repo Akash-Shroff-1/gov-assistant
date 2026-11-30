@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=1920, initial-scale=1.0" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    width: 1920px; height: 1080px; overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+    background: linear-gradient(145deg, #071426 0%, #0B1F3A 60%, #10294D 100%);
+    color: #F8FAFC; display: flex; flex-direction: column;
+  }
+  .tricolor { display: grid; grid-template-columns: 1fr 1fr 1fr; height: 8px; width: 100%; }
+  .tricolor .s1 { background: #FF9933; }
+  .tricolor .s2 { background: #FFFFFF; }
+  .tricolor .s3 { background: #138808; }
+  .wrap { flex: 1; padding: 70px 96px; display: flex; flex-direction: column; justify-content: space-between; }
+  .kicker {
+    font-size: 16px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: #FCD34D;
+  }
+  h1 { font-size: 48px; font-weight: 800; margin-top: 10px; color: #FFFFFF; letter-spacing: -0.02em; }
+  .sub { font-size: 21px; color: #94A3B8; margin-top: 8px; }
+  .pipeline {
+    display: grid; grid-template-columns: 1fr 44px 1fr 44px 1fr 44px 1fr; align-items: stretch; gap: 10px;
+    margin: 28px 0;
+  }
+  .node {
+    background: rgba(255,255,255,0.06); border: 1.5px solid rgba(255,255,255,0.15);
+    border-radius: 22px; padding: 30px 26px; display: flex; flex-direction: column; gap: 14px;
+  }
+  .node.highlight {
+    background: rgba(37, 99, 235, 0.18); border: 2px solid rgba(96, 165, 250, 0.65);
+    box-shadow: 0 20px 50px rgba(37, 99, 235, 0.25);
+  }
+  .step-tag {
+    font-size: 13px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase;
+    padding: 6px 12px; border-radius: 999px; align-self: flex-start;
+  }
+  .t1 { background: rgba(251, 191, 36, 0.18); color: #FCD34D; }
+  .t2 { background: rgba(56, 189, 248, 0.22); color: #7DD3FC; }
+  .t3 { background: rgba(52, 211, 153, 0.2); color: #6EE7B7; }
+  .t4 { background: rgba(167, 139, 250, 0.2); color: #C4B5FD; }
+  .node h2 { font-size: 25px; font-weight: 800; color: #FFFFFF; line-height: 1.25; }
+  .node p { font-size: 18px; line-height: 1.55; color: #CBD5E1; }
+  .code-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 10px; }
+  .chip {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px; font-weight: 700;
+    padding: 5px 10px; border-radius: 8px; background: rgba(15, 23, 42, 0.75);
+    border: 1px solid rgba(255,255,255,0.16); color: #E2E8F0;
+  }
+  .arr { display: flex; align-items: center; justify-content: center; font-size: 32px; font-weight: 800; color: #34D399; }
+  .footer-bar {
+    background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14);
+    border-radius: 16px; padding: 20px 28px; display: flex; align-items: center; justify-content: space-between;
+  }
+  .stack-label { font-size: 14px; font-weight: 800; letter-spacing: 0.12em; color: #FCD34D; text-transform: uppercase; }
+  .stack-items { display: flex; gap: 14px; flex-wrap: wrap; }
+  .stack-pill {
+    padding: 7px 16px; border-radius: 999px; background: rgba(255,255,255,0.1);
+    font-size: 16px; font-weight: 600; color: #F1F5F9;
+  }
+</style>
+</head>
+<body>
+  <div class="tricolor"><div class="s1"></div><div class="s2"></div><div class="s3"></div></div>
+  <div class="wrap">
+    <div>
+      <div class="kicker">System Architecture &nbsp;•&nbsp; Scaler × Wispr Flow Hackathon</div>
+      <h1>Streaming Voice-to-Form Pipeline Powered by Wispr Flow</h1>
+      <p class="sub">Real-time speech capture paired with deterministic Indian-numeral &amp; eligibility execution</p>
+    </div>
+
+    <div class="pipeline">
+      <div class="node">
+        <span class="step-tag t1">1. Audio Capture</span>
+        <h2>16kHz PCM WAV Streaming</h2>
+        <p>Browser microphone audio is captured and converted to base64 16kHz PCM WAV frames via <code>wavtools</code> for low-latency streaming.</p>
+        <div class="code-chips">
+          <span class="chip">16kHz PCM WAV</span>
+          <span class="chip">wavtools</span>
+        </div>
+      </div>
+      <div class="arr">→</div>
+      <div class="node highlight">
+        <span class="step-tag t2">2. Wispr Flow API</span>
+        <h2>Voice Interface API (/ws)</h2>
+        <p>Streams multilingual speech (HI / MR / TA / EN) with automatic filler removal and mid-sentence auto-edits using field context.</p>
+        <div class="code-chips">
+          <span class="chip">/ws stream</span>
+          <span class="chip">dictionary_context</span>
+          <span class="chip">textbox_contents</span>
+        </div>
+      </div>
+      <div class="arr">→</div>
+      <div class="node">
+        <span class="step-tag t3">3. Field Engine</span>
+        <h2>Deterministic Mapper</h2>
+        <p>Zero-hallucination routing across 6 schemes, Indian numeral normalization (<em>&ldquo;dhai lakh&rdquo;</em> → <code>250000</code>), &amp; real-time eligibility rules.</p>
+        <div class="code-chips">
+          <span class="chip">eligibilityRules.js</span>
+          <span class="chip">REST /api fallback</span>
+        </div>
+      </div>
+      <div class="arr">→</div>
+      <div class="node">
+        <span class="step-tag t4">4. Civic Portal</span>
+        <h2>Official Form &amp; QR Proof</h2>
+        <p>Auto-fills official English form fields, displays Heard → Filled badges, speaks regional TTS, and issues scannable QR receipts.</p>
+        <div class="code-chips">
+          <span class="chip">qrcode.react</span>
+          <span class="chip">Live Status ID</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer-bar">
+      <span class="stack-label">Core Stack</span>
+      <div class="stack-items">
+        <span class="stack-pill">React 19</span>
+        <span class="stack-pill">Wispr Flow Voice Interface API</span>
+        <span class="stack-pill">16kHz wavtools</span>
+        <span class="stack-pill">Tailwind CSS</span>
+        <span class="stack-pill">QRCode.react</span>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

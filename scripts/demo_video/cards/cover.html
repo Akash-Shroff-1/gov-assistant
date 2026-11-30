@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=1920, initial-scale=1.0" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    width: 1920px; height: 1080px; overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+    background: radial-gradient(circle at 82% 20%, rgba(29, 78, 216, 0.28), transparent 45%),
+                radial-gradient(circle at 18% 85%, rgba(16, 185, 129, 0.16), transparent 45%),
+                linear-gradient(135deg, #071426 0%, #0B1F3A 52%, #112A4E 100%);
+    color: #F8FAFC;
+    display: flex; flex-direction: column;
+  }
+  .tricolor { display: grid; grid-template-columns: 1fr 1fr 1fr; height: 8px; width: 100%; }
+  .tricolor .s1 { background: #FF9933; }
+  .tricolor .s2 { background: #FFFFFF; }
+  .tricolor .s3 { background: #138808; }
+  .main {
+    flex: 1; padding: 84px 110px;
+    display: grid; grid-template-columns: 1.25fr 0.85fr; gap: 72px; align-items: center;
+  }
+  .pill {
+    display: inline-flex; align-items: center; gap: 12px;
+    padding: 10px 22px; border-radius: 999px;
+    background: rgba(255, 153, 51, 0.14); border: 1.5px solid rgba(255, 183, 77, 0.45);
+    color: #FCD34D; font-size: 18px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase;
+  }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: #34D399; box-shadow: 0 0 12px #34D399; }
+  h1 {
+    margin-top: 30px; font-size: 86px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.05;
+    color: #FFFFFF;
+  }
+  .tagline {
+    margin-top: 22px; font-size: 40px; font-weight: 700; line-height: 1.22; color: #93C5FD;
+  }
+  .desc {
+    margin-top: 26px; font-size: 24px; line-height: 1.55; color: #CBD5E1; max-width: 780px;
+  }
+  .lang-row { margin-top: 40px; display: flex; flex-wrap: wrap; gap: 14px; }
+  .lang-chip {
+    padding: 11px 22px; border-radius: 999px; font-size: 19px; font-weight: 600;
+    background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.18); color: #F1F5F9;
+  }
+  .card {
+    background: rgba(255, 255, 255, 0.97); color: #0B1F3A; border-radius: 28px;
+    padding: 40px; box-shadow: 0 30px 70px rgba(0, 0, 0, 0.45); border: 1px solid rgba(255,255,255,0.3);
+  }
+  .card-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 26px; }
+  .live-badge { display: inline-flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 700; color: #0F172A; }
+  .lang-tag { background: #EFF6FF; color: #1D4ED8; padding: 6px 14px; border-radius: 999px; font-size: 15px; font-weight: 700; }
+  .box-label { font-size: 13px; font-weight: 800; letter-spacing: 0.1em; color: #64748B; text-transform: uppercase; margin-bottom: 8px; }
+  .spoken-box {
+    background: #F8FAFC; border: 1.5px solid #E2E8F0; border-radius: 16px; padding: 20px 22px;
+    font-size: 23px; font-style: italic; color: #334155; font-weight: 500;
+  }
+  .arrow { text-align: center; font-size: 28px; color: #10B981; font-weight: 800; margin: 16px 0; }
+  .filled-box {
+    background: #ECFDF5; border: 1.5px solid #6EE7B7; border-radius: 16px; padding: 20px 22px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .filled-val { font-size: 34px; font-weight: 800; color: #0B1F3A; margin-top: 4px; }
+  .auto-pill {
+    background: #10B981; color: #FFFFFF; padding: 8px 16px; border-radius: 999px;
+    font-size: 16px; font-weight: 700;
+  }
+  .card-foot {
+    margin-top: 26px; padding-top: 18px; border-top: 1px solid #E2E8F0;
+    text-align: center; font-size: 16px; font-weight: 600; color: #475569;
+  }
+</style>
+</head>
+<body>
+  <div class="tricolor"><div class="s1"></div><div class="s2"></div><div class="s3"></div></div>
+  <div class="main">
+    <div>
+      <div class="pill"><span class="dot"></span><span>SCALER × WISPR FLOW HACKATHON</span></div>
+      <h1>Gov Assistant</h1>
+      <p class="tagline">Apply for Indian Government Schemes<br/>Just by Speaking</p>
+      <p class="desc">A hands-free, multilingual voice-first assistive layer turning English government portals into natural conversations—eliminating language barriers and cyber-cafe middlemen.</p>
+      <div class="lang-row">
+        <span class="lang-chip">हिंदी • Hindi</span>
+        <span class="lang-chip">मराठी • Marathi</span>
+        <span class="lang-chip">தமிழ் • Tamil</span>
+        <span class="lang-chip">English (IN)</span>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-top">
+        <span class="live-badge"><span class="dot"></span>Live Voice Translation</span>
+        <span class="lang-tag">HI / MR / TA → EN</span>
+      </div>
+      <div class="box-label">Citizen Speaks</div>
+      <div class="spoken-box">&ldquo;Meri aay dhai lakh rupaye hai&rdquo;</div>
+      <div class="arrow">↓</div>
+      <div class="box-label">Official Portal Field</div>
+      <div class="filled-box">
+        <div>
+          <div style="font-size:13px;font-weight:700;color:#475569;text-transform:uppercase;">Annual Family Income</div>
+          <div class="filled-val">₹2,50,000</div>
+        </div>
+        <span class="auto-pill">✓ Auto-Filled</span>
+      </div>
+      <div class="card-foot">6 Central Schemes &nbsp;•&nbsp; 4 Languages &nbsp;•&nbsp; Instant QR Receipt</div>
+    </div>
+  </div>
+</body>
+</html>
