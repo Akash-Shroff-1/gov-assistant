@@ -14,7 +14,9 @@ import {
 import {
   buildReviewSummarySpeech,
   clearLatestModelVersion,
+  detectLanguageFromText,
   formatHindiCodeSpoken,
+  getContinuousLanguageSwitchGreeting,
   getGeminiKeySource,
   processUserSpeech,
   resolveGeminiApiKey,
@@ -322,6 +324,7 @@ export default function App() {
 
   const historyStackRef = useRef([]);
   const recentTurnsRef = useRef([]);
+  const selectedLanguageRef = useRef(normalizeLanguageCode(activeLanguage));
   const formDataRef = useRef(formData);
   const currentStepRef = useRef(currentStep);
   const lastPromptedFieldKeyRef = useRef(lastPromptedFieldKey);
@@ -334,6 +337,7 @@ export default function App() {
 
   const activeScheme = useMemo(() => getSchemeById(activeSchemeId), [activeSchemeId]);
 
+  selectedLanguageRef.current = normalizeLanguageCode(activeLanguage);
   formDataRef.current = formData;
   currentStepRef.current = currentStep;
   lastPromptedFieldKeyRef.current = lastPromptedFieldKey;
@@ -341,7 +345,7 @@ export default function App() {
   const stateRef = useRef({});
   stateRef.current = {
     screen,
-    activeLanguage,
+    activeLanguage: selectedLanguageRef.current,
     activeSchemeId,
     activeScheme,
     currentStep,
@@ -539,10 +543,16 @@ export default function App() {
         engine.speak(replyText, langOrOpts);
       };
 
-      const targetLang = normalizeLanguageCode(result.detected_language || snapshot.activeLanguage);
+      const currentSelectedLang =
+        selectedLanguageRef.current || normalizeLanguageCode(snapshot.activeLanguage);
+      const { explicitSwitch } = detectLanguageFromText(transcript, currentSelectedLang);
+      const allowLanguageSwitch = result.command === 'switch_language' || explicitSwitch;
+      const candidateLang = normalizeLanguageCode(result.detected_language || currentSelectedLang);
+      const targetLang = allowLanguageSwitch ? candidateLang : currentSelectedLang;
       const langCopy = SUPPORTED_LANGUAGES[targetLang] || SUPPORTED_LANGUAGES['en-IN'];
 
-      if (targetLang !== normalizeLanguageCode(snapshot.activeLanguage)) {
+      if (allowLanguageSwitch && targetLang !== currentSelectedLang) {
+        selectedLanguageRef.current = targetLang;
         setActiveLanguage(targetLang);
         engine.syncRecognitionLanguage(targetLang);
       }
@@ -1060,11 +1070,12 @@ export default function App() {
   const handleLanguageChange = useCallback(
     (nextLang) => {
       const normalizedLang = normalizeLanguageCode(nextLang);
+      selectedLanguageRef.current = normalizedLang;
       const copy = SUPPORTED_LANGUAGES[normalizedLang] || SUPPORTED_LANGUAGES['en-IN'];
 
       setActiveLanguage(normalizedLang);
 
-      let promptToSpeak = `${copy.languageSwitched} ${copy.homePrompt}`;
+      let promptToSpeak = getContinuousLanguageSwitchGreeting(normalizedLang);
       if (screen === 'status') {
         promptToSpeak = `${copy.languageSwitched} ${copy.statusPrompt}`;
       } else if (screen === 'form' && activeScheme) {

@@ -11,6 +11,21 @@ import { evaluateSchemeEligibility } from '../utils/eligibilityRules.js';
 
 export const GEMINI_STORAGE_KEY = 'gov_assistant_gemini_key';
 
+export const CONTINUOUS_LANGUAGE_SWITCH_GREETINGS = {
+  'en-IN':
+    'Sure, I will speak in English from now on. I can help you apply for PM Vidyalaxmi, PM-KISAN, PM Ujjwala, PM Jan Dhan, Ayushman Bharat, or PM Awas Yojana.',
+  'hi-IN':
+    'जी बिल्कुल, अब से मैं हिंदी में बात करूँगी। आप पीएम विद्यालक्ष्मी, पीएम किसान, उज्ज्वला योजना, जन धन योजना, आयुष्मान भारत, या पीएम आवास योजना में से किसका फ़ॉर्म भरना चाहते हैं?',
+  'mr-IN':
+    'हो नक्कीच, आतापासून मी मराठीत बोलेन. तुम्हाला पीएम विद्यालक्ष्मी, पीएम किसान, उज्ज्वला योजना, जन धन योजना, आयुष्मान भारत, की पीएम आवास योजना यापैकी कोणता अर्ज भरायचा आहे?',
+  bh: 'प्रणाम! अब हम भोजपुरी में बात करब। रउआ पीएम विद्यालक्ष्मी, पीएम किसान, उज्ज्वला योजना, जन धन योजना, आयुष्मान भारत, या पीएम आवास योजना में से कौन योजना खातिर आवेदन करे के चाहत बानी?',
+};
+
+export function getContinuousLanguageSwitchGreeting(lang) {
+  const normalized = normalizeLanguageCode(lang);
+  return CONTINUOUS_LANGUAGE_SWITCH_GREETINGS[normalized] || CONTINUOUS_LANGUAGE_SWITCH_GREETINGS['en-IN'];
+}
+
 try {
   if (typeof localStorage !== 'undefined' && !localStorage.getItem(GEMINI_STORAGE_KEY)) {
     const legacyKey = localStorage.getItem('janvaani_gemini_key');
@@ -404,18 +419,18 @@ export function detectLanguageFromText(text, currentLang = 'en-IN') {
     /\b(speak\s+in\s+hindi|hindi\s+me(?:in)?(?:\s+baat\s+karo)?|in\s+hindi|hindi\s+please|hindi\s+bolo|hindi\s+boliye|use\s+hindi)\b/i.test(
       lower
     ) ||
-    /हिंदी\s*(में|मे)/i.test(text)
+    /(हिंदी\s*(?:में|मे|मध्ये)|हिंदीत\s*बोला)/i.test(text)
   ) {
     return { lang: 'hi-IN', explicitSwitch: true };
   }
   if (
-    /\b(speak\s+in\s+marathi|marathi\s+madhe|in\s+marathi|marathi\s+please|marathi\s+bola|marathit|use\s+marathi)\b/i.test(lower) ||
-    /मराठी(त|मध्ये)/i.test(text)
+    /\b(speak\s+in\s+marathi|marathi\s+madhe|marathi\s+mein|in\s+marathi|marathi\s+please|marathi\s+bola|marathit|use\s+marathi)\b/i.test(lower) ||
+    /मराठी(त|मध्ये|\s*में)/i.test(text)
   ) {
     return { lang: 'mr-IN', explicitSwitch: true };
   }
   if (
-    /\b(speak\s+in\s+bhojpuri|bhojpuri\s+mein|bhojpuri\s+me|in\s+bhojpuri|bhojpuri\s+please|use\s+bhojpuri)\b/i.test(lower) ||
+    /\b(speak\s+in\s+bhojpuri|bhojpuri\s+mein|bhojpuri\s+me|bhojpuri\s+mein\s+boli|in\s+bhojpuri|bhojpuri\s+please|use\s+bhojpuri)\b/i.test(lower) ||
     /भोजपुरी\s*(में|मे)/i.test(text)
   ) {
     return { lang: 'bh', explicitSwitch: true };
@@ -431,7 +446,7 @@ export function detectLanguageFromText(text, currentLang = 'en-IN') {
   const safeCurrent = normalizeLanguageCode(currentLang);
   if (/[\u0900-\u097F]/.test(text)) {
     const marathiScriptRegex =
-      /(माझे|माझं|तुमचे|तुमच्या|आहे|नाही|होय|पुढे|मागे|हळू|बोला|शेतकरी|गाव|जिल्हा|पाहिजे|करा|सांगा|पुन्हा|सातबारा|राशन|गॅस|रक्कम|उत्पन्न)/;
+      /(?:^|[\s,।?!])(मला|माझा|माझी|माझे|माझं|तुम्ही|तुला|तुमचे|तुमच्या|तुमचं|आम्ही|आमचे|आहे|नाही|होय|हो|पुढे|मागे|हळू|बोला|शेतकरी|गाव|जिल्हा|पाहिजे|करा|करायचा|करायची|करायचे|हवा|हवी|हवे|सांगा|पुन्हा|सातबारा|राशन|गॅस|रक्कम|उत्पन्न|घरकुल|शिक्षण|कर्ज|खाते|खातं|नको|बरं|भरलं|योजनेसाठी)(?=$|[\s,।?!])/;
     if (marathiScriptRegex.test(text)) {
       return { lang: 'mr-IN', explicitSwitch: false };
     }
@@ -439,6 +454,9 @@ export function detectLanguageFromText(text, currentLang = 'en-IN') {
       /(?:^|[\s,।?!])(बा|बानी|बाड़े|बाड़न|बाड़ी|रउआ|राउर|हमार|तोहार|हमरा|खातिर|नइखे|चाहीं|कहीं|करीं|जाईं|बनावे|बनवावे|खोले|भरीं|बतायीं|लइका|बाबूजी|दादाजी|पइसा|महतारी|कतना|कवनो|एह|देहल|सभे|बड़का|अढ़ाई|आढ़ाई|पाछे|हँ)(?=$|[\s,।?!])/;
     if (bhojpuriScriptRegex.test(text)) {
       return { lang: 'bh', explicitSwitch: false };
+    }
+    if (safeCurrent === 'mr-IN') {
+      return { lang: 'mr-IN', explicitSwitch: false };
     }
     const strongHindiOnlyRegex =
       /(?:^|[\s,।?!])(मुझे|मेरा|मेरी|मेरे|हूँ|हैं|चाहिए|करना|बताइए|बताओ|बोलिए|आगे|पीछे)(?=$|[\s,।?!])/;
@@ -567,7 +585,7 @@ function detectScheme(text) {
     /\b(vidyalaxmi|vidya\s*laxmi|vidya\s*lakshmi|education\s*loan|engineering\s*loan|medical\s*loan|management\s*loan|diploma\s*loan|student\s*loan|study\s*loan|college\s*loan|padhai|padhai\s*loan|shiksha\s*loan|laika\s*ke\s*padhai|shiksha)\b/i.test(
       lower
     ) ||
-    /(विद्यालक्ष्मी|शिक्षा\s*ऋण|शिक्षा\s*लोन|शैक्षणिक\s*कर्ज|पढ़ाई|पढाई|लइका\s*के\s*पढ़ाई|एजुकेशन\s*लोन|कॉलेज\s*लोन|छात्र\s*ऋण)/.test(text)
+    /(विद्यालक्ष्मी|शिक्षा\s*ऋण|शिक्षा\s*लोन|शैक्षणिक\s*कर्ज|शिक्षण\s*कर्ज|पढ़ाई|पढाई|लइका\s*के\s*पढ़ाई|एजुकेशन\s*लोन|कॉलेज\s*लोन|छात्र\s*ऋण)/.test(text)
   ) {
     return 'pm_vidyalaxmi';
   }
@@ -1850,7 +1868,10 @@ export function deterministicParse({
   const raw = (transcript || '').trim();
   const normalizedActiveLanguage = normalizeLanguageCode(activeLanguage);
   const langDetection = detectLanguageFromText(raw, normalizedActiveLanguage);
-  const detectedLang = langDetection.lang;
+  const detectedLang =
+    normalizedActiveLanguage === 'mr-IN' && !langDetection.explicitSwitch
+      ? 'mr-IN'
+      : langDetection.lang;
   const copy = SUPPORTED_LANGUAGES[detectedLang] || SUPPORTED_LANGUAGES['en-IN'];
   const command = detectCommand(raw);
   const inFormFlow = (screen === 'form' || screen === 'review') && Boolean(activeScheme);
@@ -1883,9 +1904,10 @@ export function deterministicParse({
         field_updates: {},
         command: 'switch_language',
         tracking_id_query: null,
-        spoken_reply: `${copy.languageSwitched} ${
-          screen === 'status' ? copy.statusPrompt : copy.homePrompt
-        }`,
+        spoken_reply:
+          screen === 'status'
+            ? `${copy.languageSwitched} ${copy.statusPrompt}`
+            : getContinuousLanguageSwitchGreeting(detectedLang),
       };
     }
   }
@@ -1989,7 +2011,7 @@ export function deterministicParse({
     /\b(vidyalaxmi|vidya\s*laxmi|vidya\s*lakshmi|pm[\s\-]*kisan|ujjwala|ujwala|jan\s*dhan|jandhan|ayushman|pm[\s\-]*jay|pm[\s\-]*ay|pmay|pm\s*awas|awas\s*yojana|pmvl|pmks|pmuj|pmjd|pmjy)\b/i.test(
       raw
     ) ||
-    /(विद्यालक्ष्मी|किसान\s*सम्मान|उज्ज्वला|जन\s*धन|जनधन|आयुष्मान|आवास\s*योजना|घरकुल)/.test(
+    /(विद्यालक्ष्मी|शिक्षण\s*कर्ज|किसान\s*सम्मान|उज्ज्वला|गॅस\s*सिलेंडर|जन\s*धन|जनधन|बँक\s*खाते|आयुष्मान|आवास\s*योजना|घरकुल)/.test(
       raw
     );
   const explicitSwitchPhrase = /\b(apply\s+for|switch\s+(?:to|scheme)|open\s+scheme|start\s+new|select\s+scheme)\b/i.test(
@@ -2073,7 +2095,7 @@ export function deterministicParse({
       (/\b(submit|confirm|yes|han|haan|haa|ha|ok|okay|correct|sahi\s+hai|sahi\s+ba|thik\s+ba|theek\s+hai|jama\s+karo|jama\s+karin|bhej\s+do|apply\s+karo|hoy|saadar)\b/i.test(
         raw
       ) ||
-        /(हँ|हाँ|सबमिट|जमा\s*करो|जमा\s*करीं|ठीक\s*बा|सही\s*बा|होय|सादर\s*करा)/.test(raw)) &&
+        /(हँ|हाँ|सबमिट(?:\s*करा)?|जमा\s*करो|जमा\s*करीं|ठीक\s*बा|सही\s*बा|होय|(?:^|[\s,।])हो(?=$|[\s,।])|सादर\s*करा)/.test(raw)) &&
       !hasCorrectionCue;
 
     if ((!nextMissingBefore || currentStep === 4 || screen === 'review') && isConfirming) {
@@ -2203,14 +2225,21 @@ function sanitizeAiResponse(parsed, context) {
     'toggle_large_text',
   ];
 
+  const { explicitSwitch } = detectLanguageFromText(
+    context.transcript || '',
+    normalizedActiveLang
+  );
   const candidateLang = parsed?.detected_language
     ? normalizeLanguageCode(parsed.detected_language)
     : '';
-  const detected_language = validLangs.includes(candidateLang)
-    ? candidateLang
-    : normalizedActiveLang;
   const intent = validIntents.includes(parsed?.intent) ? parsed.intent : 'general_help';
   const command = validCommands.includes(parsed?.command) ? parsed.command : 'none';
+  const detected_language =
+    normalizedActiveLang === 'mr-IN' && !explicitSwitch && command !== 'switch_language'
+      ? 'mr-IN'
+      : validLangs.includes(candidateLang)
+      ? candidateLang
+      : normalizedActiveLang;
   const scheme_id = getSchemeById(parsed?.scheme_id)?.id || activeScheme?.id || null;
 
   // Validate field_updates against active scheme schema without letting junk enter formData
@@ -2320,7 +2349,12 @@ function sanitizeAiResponse(parsed, context) {
   if (validationIssue && Object.keys(sanitizedUpdates).length === 0) {
     spoken_reply = spoken_reply || buildValidationPrompt(detected_language, validationIssue);
   }
-  if (!spoken_reply && command !== 'repeat' && intent !== 'confirm_submit') {
+  const hasLeakedHindiInMarathi =
+    detected_language === 'mr-IN' &&
+    /(?:^|[\s,।?!])(हूँ|हैं|चाहते\s+हैं|बताइए|कीजिए|रही\s+हूँ|रहा\s+हूँ|माफ़\s+कीजिए|आपका\s+नाम)(?=$|[\s,।?!])/.test(
+      spoken_reply
+    );
+  if ((!spoken_reply || hasLeakedHindiInMarathi) && command !== 'repeat' && intent !== 'confirm_submit') {
     if ((screen === 'form' || screen === 'review') && targetScheme) {
       const merged = { ...formData, ...sanitizedUpdates };
       spoken_reply = buildNextPromptReply(
@@ -2328,9 +2362,19 @@ function sanitizeAiResponse(parsed, context) {
         targetScheme,
         merged,
         currentStep,
-        '',
+        Object.keys(sanitizedUpdates).length > 0
+          ? buildConfirmationPhrase(detected_language, sanitizedUpdates, targetScheme)
+          : '',
         formData
       );
+    } else if (intent === 'select_scheme' && selectedSchemeObj) {
+      const localizedScheme =
+        selectedSchemeObj.localizedNames?.[detected_language] || selectedSchemeObj.name;
+      const nextMissingAfterOpen = getNextMissingField(selectedSchemeObj, sanitizedUpdates, 1);
+      const targetPromptField = nextMissingAfterOpen || selectedSchemeObj.steps?.[0]?.fields?.[0];
+      const firstFieldPrompt =
+        targetPromptField?.prompts?.[detected_language] || targetPromptField?.prompts?.['en-IN'] || '';
+      spoken_reply = `छान, ${localizedScheme} चा अर्ज उघडत आहे. ${firstFieldPrompt}`;
     } else {
       spoken_reply = SUPPORTED_LANGUAGES[detected_language]?.homePrompt || '';
     }
@@ -2744,7 +2788,7 @@ NATIVE LANGUAGE & TTS PURITY RULES:
   * Bad: "आपकी वार्षिक पारिवारिक आय ₹250000 सफलतापूर्वक प्रविष्ट कर दी गई है।"
   * Good (Next Question): "बहुत बढ़िया, मैंने सालाना आय ढाई लाख रुपये भर दी है। अब आप किस कॉलेज में पढ़ना चाहते हैं, उसका नाम बताइए।"
   * Good (Review): "कृपया एक बार सारी जानकारी सुन लीजिए। नाम आरव पाटिल, कॉलेज का नाम सी ओ ई पी पुणे, और लोन की राशि पाँच लाख रुपये। क्या सब सही है? सबमिट करने के लिए हाँ बोलिए।"
-- Marathi ("mr-IN"): Natural everyday Marathi in Devanagari ("तुमचं नाव सांगा", "बरोबर आहे, भरलं आहे", "सबमिट करण्यासाठी होय म्हणा") — never mix Hindi grammar.
+- Marathi ("mr-IN"): ALWAYS keep detected_language="mr-IN" when active_language is "mr-IN" (unless explicitly commanded to switch). Speak natural, polite Marathi in Devanagari ONLY ("नमस्कार! आता आपण मराठीत बोलूया.", "तुमचं पूर्ण नाव सांगा", "बरोबर आहे, भरलं आहे", "सबमिट करण्यासाठी होय म्हणा") — NEVER use Hindi grammar ("हैं", "चाहते हैं", "बताइए", "कीजिए"). All "field_updates" MUST still be clean official English.
 - Bhojpuri ("bh"): Warm, polite, everyday Devanagari Bhojpuri ("प्रणाम! बतायीं रउआ कौन सरकारी योजना खातिर आवेदन करे के चाहत बानी?", "ठीक बा, दर्ज कर लेनी।", "जमा करे खातिर हँ या ठीक बा बोलीं") — never mix English sentences or stiff Sanskritized Hindi. All "field_updates" MUST still be clean official English.
 - English ("en-IN"): Warm, confident, crisp Indian English — strictly 1 to 2 short demo-ready sentences. Confirm captured values concisely and flow right into the next question (e.g., "Got it — I've opened Ayushman Bharat and noted age 72, which qualifies for Senior 70 plus cover. What is the applicant's full name?"). For final review say: "Your application is ready for review. Say 'submit' to generate your official QR receipt."`;
 

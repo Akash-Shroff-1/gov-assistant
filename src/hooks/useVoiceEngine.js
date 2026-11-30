@@ -4,7 +4,16 @@ import { SUPPORTED_LANGUAGES, normalizeLanguageCode } from '../data/schemes.js';
 const TARGET_LOCALES = ['en-IN', 'hi-IN', 'mr-IN', 'bh'];
 
 const ENGLISH_DEMO_GREETING =
-  "Welcome to Gov Assistant. Tell me which government scheme you'd like to apply for, or just describe what you need.";
+  'Welcome to Gov Assistant. I can help you apply for PM Vidyalaxmi, PM-KISAN, PM Ujjwala, PM Jan Dhan, Ayushman Bharat, or PM Awas Yojana — just tell me what you need.';
+
+const CONTINUOUS_GREETINGS_BY_LANG = {
+  'en-IN': ENGLISH_DEMO_GREETING,
+  'hi-IN':
+    'नमस्ते! आप पीएम विद्यालक्ष्मी, पीएम किसान, उज्ज्वला योजना, जन धन योजना, आयुष्मान भारत, या पीएम आवास योजना में से किसका फ़ॉर्म भरना चाहते हैं?',
+  'mr-IN':
+    'नमस्कार! तुम्हाला पीएम विद्यालक्ष्मी, पीएम किसान, उज्ज्वला योजना, जन धन योजना, आयुष्मान भारत, की पीएम आवास योजना यापैकी कोणता अर्ज भरायचा आहे?',
+  bh: 'प्रणाम! रउआ पीएम विद्यालक्ष्मी, पीएम किसान, उज्ज्वला योजना, जन धन योजना, आयुष्मान भारत, या पीएम आवास योजना में से कौन योजना खातिर आवेदन करे के चाहत बानी?',
+};
 
 const ENGLISH_VOICE_BLACKLIST =
   /\b(albert|bad\s*news|bahh|bells|boing|bubbles|cellos|fred|junior|kathy|organ|ralph|trinoids|whisper|zarvox)\b/i;
@@ -241,6 +250,19 @@ function pickBestVoice(langCode, voices) {
     return pickBestEnglishVoice(voices);
   }
 
+  if (base === 'mr') {
+    const mrCandidates = voices.filter(
+      (v) =>
+        v.lang?.toLowerCase().startsWith('mr') ||
+        /marathi|मराठी|\baarohi\b/i.test(v.name || '')
+    );
+    if (mrCandidates.length > 0) {
+      return preferNaturalRegionalVoice(mrCandidates);
+    }
+    // Internal-only TTS fallback: read Devanagari Marathi via an hi-IN voice without mutating active state
+    return pickBestHindiVoice(voices);
+  }
+
   const exactMatches = voices.filter((v) => v.lang?.toLowerCase() === target);
   if (exactMatches.length > 0) return preferNaturalRegionalVoice(exactMatches);
 
@@ -251,11 +273,6 @@ function pickBestVoice(langCode, voices) {
 
   const baseMatches = voices.filter((v) => v.lang?.toLowerCase().startsWith(base));
   if (baseMatches.length > 0) return preferNaturalRegionalVoice(baseMatches);
-
-  // For Marathi, Hindi Devanagari voices can serve as fallback if no mr-IN voice is installed
-  if (base === 'mr') {
-    return pickBestHindiVoice(voices);
-  }
 
   return null;
 }
@@ -268,62 +285,35 @@ function buildVoiceCache(voices) {
   return cache;
 }
 
-function splitLongClause(clause, maxLen = 140) {
+function splitLongClause(clause, maxLen = 320) {
   const trimmed = clause.trim();
   if (!trimmed) return [];
   if (trimmed.length <= maxLen) return [trimmed];
 
-  const subParts = trimmed
-    .split(/(?<=[,;—–:])\s+/)
-    .map((s) => s.trim())
-    .filter(Boolean);
-
+  // Never split at commas; wrap cleanly at word boundaries only when exceeding maxLen
+  const words = trimmed.split(/\s+/);
   const chunks = [];
-  let current = '';
-
-  const pushWordWrapped = (text) => {
-    const words = text.split(/\s+/);
-    let buf = '';
-    for (const word of words) {
-      if (!buf) {
-        buf = word;
-      } else if (`${buf} ${word}`.length <= maxLen) {
-        buf = `${buf} ${word}`;
-      } else {
-        chunks.push(buf);
-        buf = word;
-      }
-    }
-    if (buf) chunks.push(buf);
-  };
-
-  for (const part of subParts) {
-    if (part.length > maxLen) {
-      if (current) {
-        chunks.push(current);
-        current = '';
-      }
-      pushWordWrapped(part);
-    } else if (!current) {
-      current = part;
-    } else if (`${current} ${part}`.length <= maxLen) {
-      current = `${current} ${part}`;
+  let buf = '';
+  for (const word of words) {
+    if (!buf) {
+      buf = word;
+    } else if (`${buf} ${word}`.length <= maxLen) {
+      buf = `${buf} ${word}`;
     } else {
-      chunks.push(current);
-      current = part;
+      chunks.push(buf);
+      buf = word;
     }
   }
-  if (current) chunks.push(current);
+  if (buf) chunks.push(buf);
 
   return chunks;
 }
 
-export function splitIntoSpeechChunks(text, maxLen = 140) {
+export function splitIntoSpeechChunks(text, maxLen = 320, mergeThreshold = 260) {
   const clean = (text || '').replace(/\s+/g, ' ').trim();
   if (!clean) return [];
 
-  // Split only at sentence terminators (. ? ! ।) followed by whitespace or end-of-string
-  // so decimal numbers like 3.5 and domains like gov.in remain intact.
+  // Split only at true sentence-ending punctuation (. ? ! ।) followed by whitespace or end-of-string
   const sentences = [];
   let start = 0;
   for (let i = 0; i < clean.length; i += 1) {
@@ -344,7 +334,28 @@ export function splitIntoSpeechChunks(text, maxLen = 140) {
     if (tail) sentences.push(tail);
   }
 
-  return sentences.flatMap((sentence) => splitLongClause(sentence, maxLen));
+  // Keep consecutive sentences in a single utterance unless accumulated text exceeds 260 chars
+  const merged = [];
+  let acc = '';
+  for (const sentence of sentences) {
+    if (sentence.length > maxLen) {
+      if (acc) {
+        merged.push(acc);
+        acc = '';
+      }
+      merged.push(...splitLongClause(sentence, maxLen));
+    } else if (!acc) {
+      acc = sentence;
+    } else if (`${acc} ${sentence}`.length <= mergeThreshold) {
+      acc = `${acc} ${sentence}`;
+    } else {
+      merged.push(acc);
+      acc = sentence;
+    }
+  }
+  if (acc) merged.push(acc);
+
+  return merged;
 }
 
 export function useVoiceEngine({
@@ -377,6 +388,7 @@ export function useVoiceEngine({
   const needsWakeRef = useRef(false);
 
   const recognitionRef = useRef(null);
+  const sttLocaleOverrideRef = useRef(null);
   const voicesRef = useRef([]);
   const cachedVoicesRef = useRef({});
   const utteranceRef = useRef(null);
@@ -396,8 +408,12 @@ export function useVoiceEngine({
   const ttsEndWatchdogRef = useRef(null);
   const lastPromptRef = useRef({ text: '', lang: activeLanguage });
 
+  activeLanguageRef.current = normalizeLanguageCode(activeLanguage);
+
   useEffect(() => {
-    activeLanguageRef.current = activeLanguage;
+    const normalized = normalizeLanguageCode(activeLanguage);
+    activeLanguageRef.current = normalized;
+    sttLocaleOverrideRef.current = null;
   }, [activeLanguage]);
 
   useEffect(() => {
@@ -578,7 +594,9 @@ export function useVoiceEngine({
     setPhase('listening');
 
     const rec = new SpeechRec();
-    rec.lang = toSpeechRecognitionLocale(activeLanguageRef.current || 'en-IN');
+    rec.lang =
+      sttLocaleOverrideRef.current ||
+      toSpeechRecognitionLocale(activeLanguageRef.current || 'en-IN');
     rec.continuous = true;
     rec.interimResults = true;
     rec.maxAlternatives = 1;
@@ -637,6 +655,19 @@ export function useVoiceEngine({
     rec.onerror = (event) => {
       const err = event?.error;
       if (err === 'no-speech' || err === 'aborted') {
+        return;
+      }
+      if (
+        err === 'language-not-supported' &&
+        toSpeechRecognitionLocale(activeLanguageRef.current) === 'mr-IN' &&
+        sttLocaleOverrideRef.current !== 'hi-IN'
+      ) {
+        // Internal-only STT fallback: capture audio via hi-IN while keeping active language locked on mr-IN
+        sttLocaleOverrideRef.current = 'hi-IN';
+        stopRecognitionNow();
+        restartTimerRef.current = setTimeout(() => {
+          startRecognitionRef.current?.();
+        }, 150);
         return;
       }
       if (err === 'not-allowed' || err === 'service-not-allowed') {
@@ -892,11 +923,8 @@ export function useVoiceEngine({
         !isMutedRef.current &&
         !needsWakeRef.current
       ) {
-        // 120ms natural pause between sentence chunks
-        interChunkTimerRef.current = setTimeout(() => {
-          interChunkTimerRef.current = null;
-          playNextChunkRef.current?.();
-        }, 120);
+        // Advance immediately (0ms) so multi-sentence responses flow naturally with zero pause
+        playNextChunkRef.current?.();
       } else {
         finishEntireQueue(false);
       }
@@ -1011,7 +1039,7 @@ export function useVoiceEngine({
         return;
       }
 
-      const chunks = splitIntoSpeechChunks(cleanText, 140);
+      const chunks = splitIntoSpeechChunks(cleanText, 320, 260);
       const queueItems = chunks.map((chunkText, idx) => ({
         text: chunkText,
         lang: targetLang,
@@ -1093,12 +1121,11 @@ export function useVoiceEngine({
       setSpeechSupported(false);
     }
 
+    const normalizedInitialLang = normalizeLanguageCode(activeLanguageRef.current);
     const initialCopy =
-      SUPPORTED_LANGUAGES[activeLanguageRef.current] || SUPPORTED_LANGUAGES['en-IN'];
+      SUPPORTED_LANGUAGES[normalizedInitialLang] || SUPPORTED_LANGUAGES['en-IN'];
     const initialGreeting =
-      normalizeLanguageCode(activeLanguageRef.current) === 'en-IN'
-        ? ENGLISH_DEMO_GREETING
-        : initialCopy.greeting;
+      CONTINUOUS_GREETINGS_BY_LANG[normalizedInitialLang] || initialCopy.greeting;
     setAssistantCaption(initialGreeting);
     lastPromptRef.current = {
       text: initialGreeting,
@@ -1302,7 +1329,11 @@ export function useVoiceEngine({
       const last = lastPromptRef.current;
       const lang = langOverride || last?.lang || activeLanguageRef.current || 'en-IN';
       const promptToRepeat =
-        promptOverride || last?.text || SUPPORTED_LANGUAGES[lang]?.greeting || '';
+        promptOverride ||
+        last?.text ||
+        CONTINUOUS_GREETINGS_BY_LANG[normalizeLanguageCode(lang)] ||
+        SUPPORTED_LANGUAGES[lang]?.greeting ||
+        '';
       const combined = noticePrefix ? `${noticePrefix} ${promptToRepeat}` : promptToRepeat;
       speak(combined, lang, newRate, { rememberPrompt: false, interrupt: true });
     },
@@ -1312,7 +1343,11 @@ export function useVoiceEngine({
   const repeatLastPrompt = useCallback(
     (langOverride) => {
       const lang = langOverride || lastPromptRef.current?.lang || activeLanguageRef.current || 'en-IN';
-      const text = lastPromptRef.current?.text || SUPPORTED_LANGUAGES[lang]?.greeting || '';
+      const text =
+        lastPromptRef.current?.text ||
+        CONTINUOUS_GREETINGS_BY_LANG[normalizeLanguageCode(lang)] ||
+        SUPPORTED_LANGUAGES[lang]?.greeting ||
+        '';
       speak(text, lang, speechRateRef.current, { rememberPrompt: false, interrupt: true });
     },
     [speak]
@@ -1323,6 +1358,7 @@ export function useVoiceEngine({
       const resolvedLang = normalizeLanguageCode(newLang);
       const sttLocale = toSpeechRecognitionLocale(resolvedLang);
       activeLanguageRef.current = resolvedLang;
+      sttLocaleOverrideRef.current = null;
       if (recognitionRef.current && recognitionRef.current.lang !== sttLocale) {
         try {
           recognitionRef.current.lang = sttLocale;
@@ -1354,6 +1390,7 @@ export function useVoiceEngine({
       const resolvedLang = normalizeLanguageCode(newLang);
       const sttLocale = toSpeechRecognitionLocale(resolvedLang);
       activeLanguageRef.current = resolvedLang;
+      sttLocaleOverrideRef.current = null;
       needsWakeRef.current = false;
       micBlockedRef.current = false;
       isMutedRef.current = false;

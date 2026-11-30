@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import { deterministicParse } from './src/services/aiAgent.js';
 import { getSchemeById, normalizeLanguageCode } from './src/data/schemes.js';
-import { formatTextForSpeech, normalizeEnglishTranscript } from './src/hooks/useVoiceEngine.js';
+import {
+  formatTextForSpeech,
+  normalizeEnglishTranscript,
+  splitIntoSpeechChunks,
+} from './src/hooks/useVoiceEngine.js';
+import { getContinuousLanguageSwitchGreeting } from './src/services/aiAgent.js';
 
 const tests = [
   {
@@ -243,6 +248,141 @@ const tests = [
       assert.equal(normalizeEnglishTranscript('uh'), '');
       assert.equal(normalizeEnglishTranscript('yes'), 'yes');
       assert.equal(normalizeEnglishTranscript('submit'), 'submit');
+    },
+  },
+  {
+    name: 'Multi-turn Marathi flow stays locked on mr-IN without auto-switching to Hindi',
+    run: () => {
+      // Turn 1: Scheme selection in Marathi
+      const turn1 = deterministicParse({
+        screen: 'home',
+        activeScheme: null,
+        currentStep: 1,
+        formData: {},
+        activeLanguage: 'mr',
+        transcript: 'मला पीएम किसानसाठी अर्ज करायचा आहे',
+      });
+      assert.equal(turn1.detected_language, 'mr-IN');
+      assert.equal(turn1.intent, 'select_scheme');
+      assert.equal(turn1.scheme_id, 'pm_kisan');
+      assert.doesNotMatch(turn1.spoken_reply, /हैं|चाहते हैं|बताइए/);
+
+      // Turn 2: Neutral Devanagari name should stay locked on mr-IN (never flip to hi-IN)
+      const kisan = getSchemeById('pm_kisan');
+      const turn2 = deterministicParse({
+        screen: 'form',
+        activeScheme: kisan,
+        currentStep: 1,
+        formData: {},
+        activeLanguage: 'mr-IN',
+        transcript: 'रमेश पाटील',
+        lastPromptedFieldKey: 'fullName',
+      });
+      assert.equal(turn2.detected_language, 'mr-IN');
+      assert.equal(turn2.intent, 'fill_fields');
+      assert.equal(turn2.field_updates.fullName, 'रमेश पाटील');
+      assert.doesNotMatch(turn2.spoken_reply, /हैं|चाहते हैं|बताइए/);
+
+      // Turn 3: Neutral Devanagari city ("पुणे") stays mr-IN
+      const turn3 = deterministicParse({
+        screen: 'form',
+        activeScheme: kisan,
+        currentStep: 1,
+        formData: { fullName: 'रमेश पाटील', age: '45', state: 'Maharashtra' },
+        activeLanguage: 'mr-IN',
+        transcript: 'पुणे',
+        lastPromptedFieldKey: 'villageOrCity',
+      });
+      assert.equal(turn3.detected_language, 'mr-IN');
+      assert.equal(turn3.field_updates.villageOrCity, 'पुणे');
+
+      // Turn 4: Marathi confirm ("सबमिट करा" / "हो")
+      const turn4 = deterministicParse({
+        screen: 'review',
+        activeScheme: kisan,
+        currentStep: 4,
+        formData: {
+          fullName: 'रमेश पाटील',
+          age: '45',
+          state: 'Maharashtra',
+          villageOrCity: 'पुणे',
+          mobileNumber: '9876543210',
+          landAreaAcres: '2.5',
+          cropType: 'Sugarcane',
+          khasraNumber: '12/4',
+          bankName: 'State Bank of India',
+          accountNumber: '12345678901',
+          aadhaarLast4: '4321',
+        },
+        activeLanguage: 'mr-IN',
+        transcript: 'सबमिट करा',
+      });
+      assert.equal(turn4.detected_language, 'mr-IN');
+      assert.equal(turn4.intent, 'confirm_submit');
+    },
+  },
+  {
+    name: 'Marathi scheme intents keep mr-IN (शिक्षण कर्ज, आयुष्मान कार्ड, गॅस सिलेंडर, बँक खाते)',
+    run: () => {
+      assert.equal(
+        deterministicParse({
+          screen: 'home',
+          activeScheme: null,
+          currentStep: 1,
+          formData: {},
+          activeLanguage: 'mr-IN',
+          transcript: 'शिक्षण कर्ज',
+        }).scheme_id,
+        'pm_vidyalaxmi'
+      );
+      assert.equal(
+        deterministicParse({
+          screen: 'home',
+          activeScheme: null,
+          currentStep: 1,
+          formData: {},
+          activeLanguage: 'mr-IN',
+          transcript: 'आयुष्मान कार्ड',
+        }).scheme_id,
+        'ayushman_bharat'
+      );
+      assert.equal(
+        deterministicParse({
+          screen: 'home',
+          activeScheme: null,
+          currentStep: 1,
+          formData: {},
+          activeLanguage: 'mr-IN',
+          transcript: 'गॅस सिलेंडर',
+        }).scheme_id,
+        'pm_ujjwala'
+      );
+      assert.equal(
+        deterministicParse({
+          screen: 'home',
+          activeScheme: null,
+          currentStep: 1,
+          formData: {},
+          activeLanguage: 'mr-IN',
+          transcript: 'बँक खाते',
+        }).scheme_id,
+        'pm_jandhan'
+      );
+    },
+  },
+  {
+    name: 'Greetings and 6-scheme list stay in a single continuous utterance (no split at commas)',
+    run: () => {
+      const startupEn =
+        'Welcome to Gov Assistant. I can help you apply for PM Vidyalaxmi, PM-KISAN, PM Ujjwala, PM Jan Dhan, Ayushman Bharat, or PM Awas Yojana — just tell me what you need.';
+      assert.ok(startupEn.length < 220);
+      assert.equal(splitIntoSpeechChunks(startupEn).length, 1);
+
+      for (const lang of ['en-IN', 'hi-IN', 'mr-IN', 'bh']) {
+        const msg = getContinuousLanguageSwitchGreeting(lang);
+        const chunks = splitIntoSpeechChunks(msg);
+        assert.equal(chunks.length, 1, `Expected 1 chunk for ${lang}, got ${chunks.length}`);
+      }
     },
   },
 ];
